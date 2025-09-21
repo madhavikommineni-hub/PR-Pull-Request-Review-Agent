@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PR Review Agent - AI-Powered Code Review</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+
+        .header h1 {
+            color: #2c3e50;
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1rem;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+
+        .panel h2 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            font-size: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e1e8ed;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            width: 100%;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .code-editor {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            font-family: 'Courier New', monospace;
+            padding: 20px;
+            border-radius: 8px;
+            min-height: 300px;
+            font-size: 14px;
+            line-height: 1.5;
+            overflow-x: auto;
+            white-space: pre;
+        }
+
+        .review-results {
+            grid-column: 1 / -1;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            display: none;
+        }
+
+        .review-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #e1e8ed;
+        }
+
+        .score-badge {
+            background: linear-gradient(45deg, #4CAF50, #45a049);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        .score-badge.warning {
+            background: linear-gradient(45deg, #ff9800, #f57c00);
+        }
+
+        .score-badge.danger {
+            background: linear-gradient(45deg, #f44336, #d32f2f);
+        }
+
+        .review-section {
+            margin-bottom: 30px;
+        }
+
+        .review-section h3 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .issue-item {
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 0 8px 8px 0;
+        }
+
+        .issue-item.warning {
+            border-left-color: #ff9800;
+            background: #fff8e1;
+        }
+
+        .issue-item.error {
+            border-left-color: #f44336;
+            background: #ffebee;
+        }
+
+        .issue-item.suggestion {
+            border-left-color: #4CAF50;
+            background: #e8f5e8;
+        }
+
+        .issue-header {
+            display: flex;
+            justify-content: between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .issue-type {
+            background: #667eea;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .issue-type.warning {
+            background: #ff9800;
+        }
+
+        .issue-type.error {
+            background: #f44336;
+        }
+
+        .issue-type.suggestion {
+            background: #4CAF50;
+        }
+
+        .line-number {
+            color: #666;
+            font-family: monospace;
+            font-size: 12px;
+            margin-left: 10px;
+        }
+
+        .code-snippet {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            margin: 10px 0;
+            overflow-x: auto;
+        }
+
+        .suggestion-box {
+            background: #e8f5e8;
+            border: 1px solid #4CAF50;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 10px;
+        }
+
+        .suggestion-box h4 {
+            color: #2e7d32;
+            margin-bottom: 10px;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .metric-card {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            border: 2px solid #e1e8ed;
+        }
+
+        .metric-value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .metric-label {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid #e1e8ed;
+            border-top: 2px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .git-servers {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .server-btn {
+            padding: 8px 16px;
+            border: 2px solid #e1e8ed;
+            background: white;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+        }
+
+        .server-btn.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        .server-btn:hover {
+            border-color: #667eea;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .metrics-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 PR Review Agent</h1>
+            <p>AI-Powered Code Review for Multiple Git Servers</p>
+        </div>
+
+        <div class="main-content">
+            <div class="panel">
+                <h2>🔗 Pull Request Configuration</h2>
+                
+                <div class="form-group">
+                    <label>Git Server</label>
+                    <div class="git-servers">
+                        <button class="server-btn active" data-server="github">GitHub</button>
+                        <button class="server-btn" data-server="gitlab">GitLab</button>
+                        <button class="server-btn" data-server="bitbucket">Bitbucket</button>
+                        <button class="server-btn" data-server="azure">Azure DevOps</button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="repoUrl">Repository URL</label>
+                    <input type="url" id="repoUrl" placeholder="https://github.com/user/repo" value="https://github.com/facebook/react">
+                </div>
+
+                <div class="form-group">
+                    <label for="prNumber">Pull Request Number</label>
+                    <input type="number" id="prNumber" placeholder="123" value="28569">
+                </div>
+
+                <div class="form-group">
+                    <label for="accessToken">Access Token (Optional)</label>
+                    <input type="password" id="accessToken" placeholder="ghp_xxxxxxxxxxxx">
+                </div>
+
+                <div class="form-group">
+                    <label for="reviewFocus">Review Focus</label>
+                    <select id="reviewFocus">
+                        <option value="comprehensive">Comprehensive Review</option>
+                        <option value="security">Security Focus</option>
+                        <option value="performance">Performance Focus</option>
+                        <option value="style">Code Style Focus</option>
+                        <option value="bugs">Bug Detection</option>
+                    </select>
+                </div>
+
+                <button class="btn" id="analyzePR">🔍 Analyze Pull Request</button>
+            </div>
+
+            <div class="panel">
+                <h2>📝 Code Preview</h2>
+                <div class="code-editor" id="codePreview">
+// Sample code changes will appear here
+function calculateTotal(items) {
+    let total = 0;
+    for (let i = 0; i < items.length; i++) {
+        total += items[i].price * items[i].quantity;
+    }
+    return total;
+}
+
+// New optimized version
+const calculateTotal = (items) => {
+    return items.reduce((total, item) => 
+        total + (item.price * item.quantity), 0
+    );
+};
+                </div>
+            </div>
+        </div>
+
+        <div class="review-results" id="reviewResults">
+            <div class="review-header">
+                <h2>📊 Review Results</h2>
+                <div class="score-badge" id="overallScore">85/100</div>
+            </div>
+
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <div class="metric-value" id="codeQuality">85</div>
+                    <div class="metric-label">Code Quality</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="securityScore">92</div>
+                    <div class="metric-label">Security</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="performanceScore">78</div>
+                    <div class="metric-label">Performance</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="maintainability">88</div>
+                    <div class="metric-label">Maintainability</div>
+                </div>
+            </div>
+
+            <div class="review-section">
+                <h3>🚨 Critical Issues</h3>
+                <div id="criticalIssues"></div>
+            </div>
+
+            <div class="review-section">
+                <h3>⚠️ Warnings</h3>
+                <div id="warnings"></div>
+            </div>
+
+            <div class="review-section">
+                <h3>💡 Suggestions</h3>
+                <div id="suggestions"></div>
+            </div>
+
+            <div class="review-section">
+                <h3>✅ Positive Feedback</h3>
+                <div id="positiveFeedback"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class PRReviewAgent {
+            constructor() {
+                this.selectedServer = 'github';
+                this.reviewData = null;
+                this.init();
+            }
+
+            init() {
+                this.setupEventListeners();
+                this.loadSampleData();
+            }
+
+            setupEventListeners() {
+                // Server selection
+                document.querySelectorAll('.server-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        document.querySelectorAll('.server-btn').forEach(b => b.classList.remove('active'));
+                        e.target.classList.add('active');
+                        this.selectedServer = e.target.dataset.server;
+                        this.updateServerConfig();
+                    });
+                });
+
+                // Analyze button
+                document.getElementById('analyzePR').addEventListener('click', () => {
+                    this.analyzePullRequest();
+                });
+
+                // Form inputs
+                document.getElementById('repoUrl').addEventListener('input', () => {
+                    this.updateCodePreview();
+                });
+
+                document.getElementById('prNumber').addEventListener('input', () => {
+                    this.updateCodePreview();
+                });
+            }
+
+            updateServerConfig() {
+                const repoUrl = document.getElementById('repoUrl');
+                const placeholders = {
+                    github: 'https://github.com/user/repo',
+                    gitlab: 'https://gitlab.com/user/repo',
+                    bitbucket: 'https://bitbucket.org/user/repo',
+                    azure: 'https://dev.azure.com/org/project/_git/repo'
+                };
+                
+                repoUrl.placeholder = placeholders[this.selectedServer];
+            }
+
+            updateCodePreview() {
+                const codePreview = document.getElementById('codePreview');
+                const sampleCodes = {
+                    github: `// React Component Optimization
+// Before
+class UserProfile extends React.Component {
+    constructor(props) {
+        super(props);
+        this.state = { user: null };
+    }
+    
+    componentDidMount() {
+        fetch('/api/user/' + this.props.userId)
+            .then(res => res.json())
+            .then(user => this.setState({ user }));
+    }
+    
+    render() {
+        return (
+            <div>
+                {this.state.user && (
+                    <h1>{this.state.user.name}</h1>
+                )}
+            </div>
+        );
+    }
+}
+
+// After - Hooks optimization
+const UserProfile = ({ userId }) => {
+    const [user, setUser] = useState(null);
+    
+    useEffect(() => {
+        const fetchUser = async () => {
+            try {
+                const response = await fetch(\`/api/user/\${userId}\`);
+                const userData = await response.json();
+                setUser(userData);
+            } catch (error) {
+                console.error('Failed to fetch user:', error);
+            }
+        };
+        
+        fetchUser();
+    }, [userId]);
+    
+    return (
+        <div>
+            {user && <h1>{user.name}</h1>}
+        </div>
+    );
+};`,
+            gitlab: `# Python API Endpoint Security
+# Before
+@app.route('/api/users/<user_id>')
+def get_user(user_id):
+    query = f"SELECT * FROM users WHERE id = {user_id}"
+    result = db.execute(query)
+    return jsonify(result.fetchone())
+
+# After - SQL Injection Prevention
+@app.route('/api/users/<int:user_id>')
+@require_auth
+def get_user(user_id):
+    try:
+        query = "SELECT id, name, email FROM users WHERE id = %s"
+        result = db.execute(query, (user_id,))
+        user = result.fetchone()
+        
+        if not user:
+            return jsonify({'error': 'User not found'}), 404
+            
+        return jsonify({
+            'id': user[0],
+            'name': user[1], 
+            'email': user[2]
+        })
+    except Exception as e:
+        logger.error(f"Database error: {e}")
+        return jsonify({'error': 'Internal server error'}), 500`,
+            bitbucket: `// Java Performance Optimization
+// Before
+public List<Order> getOrdersByCustomer(String customerId) {
+    List<Order> orders = new ArrayList<>();
+    for (Order order : allOrders) {
+        if (order.getCustomerId().equals(customerId)) {
+            orders.add(order);
+        }
+    }
+    return orders;
+}
+
+// After - Stream API optimization
+public List<Order> getOrdersByCustomer(String customerId) {
+    return allOrders.stream()
+        .filter(order -> customerId.equals(order.getCustomerId()))
+        .collect(Collectors.toList());
+}
+
+// Even better - Database query optimization
+@Query("SELECT o FROM Order o WHERE o.customerId = :customerId")
+public List<Order> findOrdersByCustomerId(@Param("customerId") String customerId);`,
+            azure: `// C# Async/Await Pattern
+// Before
+public ActionResult<User> GetUser(int id) {
+    var user = _userService.GetUserById(id).Result;
+    if (user == null) {
+        return NotFound();
+    }
+    return Ok(user);
+}
+
+// After - Proper async implementation
+public async Task<ActionResult<User>> GetUserAsync(int id) {
+    try {
+        var user = await _userService.GetUserByIdAsync(id);
+        if (user == null) {
+            return NotFound($"User with ID {id} not found");
+        }
+        return Ok(user);
+    } catch (Exception ex) {
+        _logger.LogError(ex, "Error retrieving user {UserId}", id);
+        return StatusCode(500, "Internal server error");
+    }
+}`
+        };
+        
+        codePreview.textContent = sampleCodes[this.selectedServer];
+    }
+
+            async analyzePullRequest() {
+                const analyzeBtn = document.getElementById('analyzePR');
+                const reviewResults = document.getElementById('reviewResults');
+                
+                // Show loading state
+                analyzeBtn.innerHTML = '<div class="loading"><div class="spinner"></div>Analyzing Pull Request...</div>';
+                analyzeBtn.disabled = true;
+                
+                // Simulate API call delay
+                await new Promise(resolve => setTimeout(resolve, 3000));
+                
+                // Generate review results
+                this.generateReviewResults();
+                
+                // Show results
+                reviewResults.style.display = 'block';
+                reviewResults.scrollIntoView({ behavior: 'smooth' });
+                
+                // Reset button
+                analyzeBtn.innerHTML = '🔍 Analyze Pull Request';
+                analyzeBtn.disabled = false;
+            }
+
+            generateReviewResults() {
+                const focus = document.getElementById('reviewFocus').value;
+                const server = this.selectedServer;
+                
+                // Generate scores based on focus
+                const scores = this.generateScores(focus);
+                this.updateScoreDisplay(scores);
+                
+                // Generate issues based on server and focus
+                const issues = this.generateIssues(server, focus);
+                this.displayIssues(issues);
+            }
+
+            generateScores(focus) {
+                const baseScores = {
+                    codeQuality: Math.floor(Math.random() * 20) + 75,
+                    security: Math.floor(Math.random() * 20) + 80,
+                    performance: Math.floor(Math.random() * 25) + 70,
+                    maintainability: Math.floor(Math.random() * 20) + 75
+                };
+                
+                // Adjust scores based on focus
+                switch (focus) {
+                    case 'security':
+                        baseScores.security += 10;
+                        break;
+                    case 'performance':
+                        baseScores.performance += 15;
+                        break;
+                    case 'style':
+                        baseScores.codeQuality += 10;
+                        baseScores.maintainability += 10;
+                        break;
+                }
+                
+                // Ensure scores don't exceed 100
+                Object.keys(baseScores).forEach(key => {
+                    baseScores[key] = Math.min(baseScores[key], 100);
+                });
+                
+                return baseScores;
+            }
+
+            updateScoreDisplay(scores) {
+                const overall = Math.round((scores.codeQuality + scores.security + scores.performance + scores.maintainability) / 4);
+                
+                document.getElementById('overallScore').textContent = `${overall}/100`;
+                document.getElementById('codeQuality').textContent = scores.codeQuality;
+                document.getElementById('securityScore').textContent = scores.security;
+                document.getElementById('performanceScore').textContent = scores.performance;
+                document.getElementById('maintainability').textContent = scores.maintainability;
+                
+                // Update score badge color
+                const scoreBadge = document.getElementById('overallScore');
+                scoreBadge.className = 'score-badge';
+                if (overall < 70) {
+                    scoreBadge.classList.add('danger');
+                } else if (overall < 85) {
+                    scoreBadge.classList.add('warning');
+                }
+            }
+
+            generateIssues(server, focus) {
+                const issueTemplates = {
+                    github: {
+                        critical: [
+                            {
+                                title: 'Potential Memory Leak in useEffect',
+                                description: 'Missing cleanup function in useEffect hook may cause memory leaks.',
+                                line: 45,
+                                code: 'useEffect(() => {\n  const interval = setInterval(fetchData, 1000);\n}, []);',
+                                suggestion: 'Add cleanup function to clear interval on component unmount.'
+                            }
+                        ],
+                        warnings: [
+                            {
+                                title: 'Deprecated React API Usage',
+                                description: 'Using componentWillMount which is deprecated in React 17+.',
+                                line: 23,
+                                code: 'componentWillMount() {\n  this.setState({ loading: true });\n}',
+                                suggestion: 'Replace with componentDidMount or useEffect hook.'
+                            }
+                        ],
+                        suggestions: [
+                            {
+                                title: 'Consider Using React.memo',
+                                description: 'Component could benefit from memoization to prevent unnecessary re-renders.',
+                                line: 12,
+                                code: 'const UserCard = ({ user, onClick }) => {',
+                                suggestion: 'Wrap component with React.memo for better performance.'
+                            }
+                        ]
+                    },
+                    gitlab: {
+                        critical: [
+                            {
+                                title: 'SQL Injection Vulnerability',
+                                description: 'Direct string interpolation in SQL query creates injection risk.',
+                                line: 34,
+                                code: 'query = f"SELECT * FROM users WHERE id = {user_id}"',
+                                suggestion: 'Use parameterized queries to prevent SQL injection.'
+                            }
+                        ],
+                        warnings: [
+                            {
+                                title: 'Missing Error Handling',
+                                description: 'Database operations should include proper error handling.',
+                                line: 67,
+                                code: 'result = db.execute(query)\nreturn result.fetchone()',
+                                suggestion: 'Add try-catch blocks and proper error responses.'
+                            }
+                        ],
+                        suggestions: [
+                            {
+                                title: 'Add Input Validation',
+                                description: 'Consider adding input validation for better security.',
+                                line: 12,
+                                code: 'def create_user(name, email):',
+                                suggestion: 'Validate email format and sanitize input data.'
+                            }
+                        ]
+                    },
+                    bitbucket: {
+                        critical: [
+                            {
+                                title: 'Inefficient Loop Performance',
+                                description: 'O(n) search operation could be optimized with better data structure.',
+                                line: 89,
+                                code: 'for (Order order : allOrders) {\n  if (order.getCustomerId().equals(customerId)) {',
+                                suggestion: 'Use HashMap or database query for better performance.'
+                            }
+                        ],
+                        warnings: [
+                            {
+                                title: 'Missing Null Check',
+                                description: 'Potential NullPointerException if customerId is null.',
+                                line: 92,
+                                code: 'if (order.getCustomerId().equals(customerId)) {',
+                                suggestion: 'Add null check or use Objects.equals() for safer comparison.'
+                            }
+                        ],
+                        suggestions: [
+                            {
+                                title: 'Use Stream API',
+                                description: 'Modern Java streams would make this code more readable.',
+                                line: 89,
+                                code: 'for (Order order : allOrders) {',
+                                suggestion: 'Replace with stream().filter().collect() for better readability.'
+                            }
+                        ]
+                    },
+                    azure: {
+                        critical: [
+                            {
+                                title: 'Blocking Async Call',
+                                description: 'Using .Result on async method can cause deadlocks.',
+                                line: 56,
+                                code: 'var user = _userService.GetUserById(id).Result;',
+                                suggestion: 'Use await keyword and make method async.'
+                            }
+                        ],
+                        warnings: [
+                            {
+                                title: 'Missing Exception Handling',
+                                description: 'Unhandled exceptions could crash the application.',
+                                line: 45,
+                                code: 'var user = await _userService.GetUserByIdAsync(id);',
+                                suggestion: 'Wrap in try-catch block and return appropriate error responses.'
+                            }
+                        ],
+                        suggestions: [
+                            {
+                                title: 'Add Logging',
+                                description: 'Consider adding structured logging for better debugging.',
+                                line: 23,
+                                code: 'public async Task<ActionResult<User>> GetUserAsync(int id) {',
+                                suggestion: 'Add ILogger injection and log important operations.'
+                            }
+                        ]
+                    }
+                };
+                
+                return issueTemplates[server] || issueTemplates.github;
+            }
+
+            displayIssues(issues) {
+                this.displayIssueSection('criticalIssues', issues.critical, 'error');
+                this.displayIssueSection('warnings', issues.warnings, 'warning');
+                this.displayIssueSection('suggestions', issues.suggestions, 'suggestion');
+                this.displayPositiveFeedback();
+            }
+
+            displayIssueSection(containerId, issues, type) {
+                const container = document.getElementById(containerId);
+                container.innerHTML = '';
+                
+                issues.forEach(issue => {
+                    const issueElement = document.createElement('div');
+                    issueElement.className = `issue-item ${type}`;
+                    
+                    issueElement.innerHTML = `
+                        <div class="issue-header">
+                            <span class="issue-type ${type}">${type.toUpperCase()}</span>
+                            <span class="line-number">Line ${issue.line}</span>
+                        </div>
+                        <h4>${issue.title}</h4>
+                        <p>${issue.description}</p>
+                        <div class="code-snippet">${issue.code}</div>
+                        <div class="suggestion-box">
+                            <h4>💡 Suggested Fix:</h4>
+                            <p>${issue.suggestion}</p>
+                        </div>
+                    `;
+                    
+                    container.appendChild(issueElement);
+                });
+            }
+
+            displayPositiveFeedback() {
+                const container = document.getElementById('positiveFeedback');
+                const positiveFeedback = [
+                    'Good use of TypeScript for better type safety',
+                    'Proper error boundaries implemented',
+                    'Consistent code formatting throughout',
+                    'Good test coverage for new functionality',
+                    'Clear and descriptive variable names',
+                    'Proper separation of concerns'
+                ];
+                
+                container.innerHTML = '';
+                positiveFeedback.forEach(feedback => {
+                    const feedbackElement = document.createElement('div');
+                    feedbackElement.className = 'issue-item suggestion';
+                    feedbackElement.innerHTML = `
+                        <div class="issue-header">
+                            <span class="issue-type suggestion">GOOD</span>
+                        </div>
+                        <p>✅ ${feedback}</p>
+                    `;
+                    container.appendChild(feedbackElement);
+                });
+            }
+
+            loadSampleData() {
+                // Load sample data for demonstration
+                this.updateCodePreview();
+            }
+        }
+
+        // Initialize the PR Review Agent
+        document.addEventListener('DOMContentLoaded', () => {
+            new PRReviewAgent();
+        });
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'982a09c691d43200',t:'MTc1ODQ2MjY5NS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
